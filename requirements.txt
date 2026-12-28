@@ -1,0 +1,6 @@
+openai
+streamlit
+chromadb
+pypdf
+python-dotenv
+tokenizers>=0.13.2,<1
