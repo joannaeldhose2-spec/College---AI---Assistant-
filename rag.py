@@ -10,8 +10,9 @@ from embeddings import generate_embeddings
 # Connect to ChromaDB
 client = chromadb.PersistentClient(path="database")
 
-collection = client.get_collection(
+collection = client.get_or_create_collection(
     name="college_documents"
+)
 )
 
 
