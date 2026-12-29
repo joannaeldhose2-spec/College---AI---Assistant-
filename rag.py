@@ -13,7 +13,7 @@ client = chromadb.PersistentClient(path="database")
 collection = client.get_or_create_collection(
     name="college_documents"
 )
-)
+
 
 
 # STEP 1: Retrieve relevant chunks
