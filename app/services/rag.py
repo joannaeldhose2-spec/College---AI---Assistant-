@@ -4,8 +4,7 @@ import chromadb
 
 from dotenv import load_dotenv
 from openai import OpenAI
-from embeddings import generate_embeddings
-
+from app.utils.embeddings import generate_embeddings
 
 # Connect to ChromaDB
 client = chromadb.PersistentClient(path="database")
