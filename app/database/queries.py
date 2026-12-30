@@ -1,4 +1,4 @@
-import uuid
+
 from app.database.connection import get_connection
 
 
@@ -21,30 +21,7 @@ def create_tables():
         )
     """)
 
-    # Conversations table
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS conversations (
-            chat_id TEXT PRIMARY KEY,
-            title TEXT DEFAULT 'New Chat',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-
-    # Messages table
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS messages (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            chat_id TEXT NOT NULL,
-            role TEXT NOT NULL,
-            content TEXT NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (chat_id)
-                REFERENCES conversations(chat_id)
-                ON DELETE CASCADE
-        )
-    """)
-
-    # Old chat history table
+    # Chat history table
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS chat_history (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -53,73 +30,6 @@ def create_tables():
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
-
-    # Migration tracking table
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS migrations (
-            migration_name TEXT PRIMARY KEY
-        )
-    """)
-
-    # Check whether old history has already been migrated
-    cursor.execute("""
-        SELECT migration_name
-        FROM migrations
-        WHERE migration_name = 'chat_history_migration'
-    """)
-
-    migrated = cursor.fetchone()
-
-    if not migrated:
-
-        cursor.execute("""
-            SELECT * FROM chat_history
-            ORDER BY id ASC
-        """)
-
-        old_chats = cursor.fetchall()
-
-        if old_chats:
-
-            legacy_id = "chat_legacy"
-
-            cursor.execute("""
-                INSERT OR IGNORE INTO conversations
-                (chat_id, title)
-                VALUES (?, ?)
-            """, (legacy_id, "Previous Chat History"))
-
-            for chat in old_chats:
-
-                # Save old question
-                cursor.execute("""
-                    INSERT INTO messages
-                    (chat_id, role, content, created_at)
-                    VALUES (?, ?, ?, ?)
-                """, (
-                    legacy_id,
-                    "user",
-                    chat[1],
-                    chat[3]
-                ))
-
-                # Save old answer
-                cursor.execute("""
-                    INSERT INTO messages
-                    (chat_id, role, content, created_at)
-                    VALUES (?, ?, ?, ?)
-                """, (
-                    legacy_id,
-                    "assistant",
-                    chat[2],
-                    chat[3]
-                ))
-
-        # Mark migration as completed
-        cursor.execute("""
-            INSERT INTO migrations (migration_name)
-            VALUES ('chat_history_migration')
-        """)
 
     connection.commit()
     connection.close()
@@ -132,9 +42,8 @@ def create_tables():
 def add_document(file_name, file_id):
 
     connection = get_connection()
-    cursor = connection.cursor()
 
-    cursor.execute("""
+    connection.execute("""
         INSERT OR IGNORE INTO documents
         (file_name, file_id)
         VALUES (?, ?)
@@ -147,14 +56,11 @@ def add_document(file_name, file_id):
 def get_documents():
 
     connection = get_connection()
-    cursor = connection.cursor()
 
-    cursor.execute("""
+    documents = connection.execute("""
         SELECT * FROM documents
         ORDER BY uploaded_at DESC
-    """)
-
-    documents = cursor.fetchall()
+    """).fetchall()
 
     connection.close()
 
@@ -164,9 +70,8 @@ def get_documents():
 def update_document(file_id, new_name):
 
     connection = get_connection()
-    cursor = connection.cursor()
 
-    cursor.execute("""
+    connection.execute("""
         UPDATE documents
         SET file_name = ?
         WHERE file_id = ?
@@ -179,9 +84,8 @@ def update_document(file_id, new_name):
 def delete_document(file_id):
 
     connection = get_connection()
-    cursor = connection.cursor()
 
-    cursor.execute("""
+    connection.execute("""
         DELETE FROM documents
         WHERE file_id = ?
     """, (file_id,))
@@ -194,176 +98,27 @@ def delete_document(file_id):
 # CHAT FUNCTIONS
 # ==========================================
 
-# Create a new chat session
-def create_chat():
+def add_chat(question, answer):
 
     connection = get_connection()
-    cursor = connection.cursor()
 
-    chat_id = "chat_" + str(uuid.uuid4())
-
-    cursor.execute("""
-        INSERT INTO conversations (chat_id, title)
-        VALUES (?, ?)
-    """, (chat_id, "New Chat"))
+    connection.execute(
+        "INSERT INTO chat_history (question, answer) VALUES (?, ?)",
+        (question, answer),
+    )
 
     connection.commit()
     connection.close()
 
-    return chat_id
 
-
-# Get all chat sessions
-def get_chats():
+def get_chat_history():
 
     connection = get_connection()
-    cursor = connection.cursor()
 
-    cursor.execute("""
-        SELECT chat_id, title, created_at
-        FROM conversations
-        ORDER BY created_at DESC, rowid DESC
-    """)
-
-    chats = cursor.fetchall()
+    chats = connection.execute(
+        "SELECT * FROM chat_history ORDER BY id DESC"
+    ).fetchall()
 
     connection.close()
 
     return chats
-
-
-# Get messages belonging to one chat
-def get_chat_messages(chat_id):
-
-    connection = get_connection()
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        SELECT role, content, created_at
-        FROM messages
-        WHERE chat_id = ?
-        ORDER BY id ASC
-    """, (chat_id,))
-
-    messages = cursor.fetchall()
-
-    connection.close()
-
-    return messages
-
-
-# Save user question and AI answer
-def add_chat(chat_id, question, answer):
-
-    connection = get_connection()
-    cursor = connection.cursor()
-
-    # Save user message
-    cursor.execute("""
-        INSERT INTO messages
-        (chat_id, role, content)
-        VALUES (?, ?, ?)
-    """, (chat_id, "user", question))
-
-    # Save assistant message
-    cursor.execute("""
-        INSERT INTO messages
-        (chat_id, role, content)
-        VALUES (?, ?, ?)
-    """, (chat_id, "assistant", answer))
-
-    # Generate conversation title
-    title = question.strip()[:40] or "New Chat"
-
-    cursor.execute("""
-        UPDATE conversations
-        SET title = ?
-        WHERE chat_id = ? AND title = 'New Chat'
-    """, (title, chat_id))
-
-    connection.commit()
-    connection.close()
-
-
-# Clear messages from the selected chat
-def clear_chat(chat_id):
-
-    connection = get_connection()
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        DELETE FROM messages
-        WHERE chat_id = ?
-    """, (chat_id,))
-
-    # Reset conversation title
-    cursor.execute("""
-        UPDATE conversations
-        SET title = 'New Chat'
-        WHERE chat_id = ?
-    """, (chat_id,))
-
-    connection.commit()
-    connection.close()
-
-    # ==========================================
-# DELETE A COMPLETE CHAT
-# ==========================================
-
-def delete_chat(chat_id):
-
-    connection = get_connection()
-    cursor = connection.cursor()
-
-    # Delete all messages belonging to this chat
-    cursor.execute("""
-        DELETE FROM messages
-        WHERE chat_id = ?
-    """, (chat_id,))
-
-    # Delete the conversation itself
-    cursor.execute("""
-        DELETE FROM conversations
-        WHERE chat_id = ?
-    """, (chat_id,))
-
-    connection.commit()
-    connection.close()
-
-
-# ==========================================
-# DELETE ALL EMPTY CHATS
-# ==========================================
-
-def delete_empty_chats():
-
-    connection = get_connection()
-    cursor = connection.cursor()
-
-    # Find conversations that have no messages
-    cursor.execute("""
-        SELECT chat_id
-        FROM conversations
-        WHERE NOT EXISTS (
-            SELECT 1
-            FROM messages
-            WHERE messages.chat_id = conversations.chat_id
-        )
-    """)
-
-    empty_chats = [row[0] for row in cursor.fetchall()]
-
-    # Delete those conversations
-    cursor.execute("""
-        DELETE FROM conversations
-        WHERE NOT EXISTS (
-            SELECT 1
-            FROM messages
-            WHERE messages.chat_id = conversations.chat_id
-        )
-    """)
-
-    connection.commit()
-    connection.close()
-
-    return empty_chats
