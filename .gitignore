@@ -1,7 +1,7 @@
 venv/
 .env
 __pycache__/
-database/
+/database/
 .DS_Store
 data/
 *.db
