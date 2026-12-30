@@ -1,6 +1,8 @@
 
 from chromadb.utils.embedding_functions import DefaultEmbeddingFunction
+import logging
 
+logger = logging.getLogger(__name__)
 
 # Create the embedding function
 embedding_function = DefaultEmbeddingFunction()
@@ -24,7 +26,7 @@ if __name__ == "__main__":
 
     vectors = generate_embeddings(sample_texts)
 
-    print("Number of texts:", len(sample_texts))
-    print("Number of embeddings:", len(vectors))
-    print("Length of first vector:", len(vectors[0]))
-    print("First 5 values:", vectors[0][:5])
+    logger.info("Number of texts: %s", len(sample_texts))
+    logger.info("Number of embeddings: %s", len(vectors))
+    logger.info("Length of first vector: %s", len(vectors[0]))
+    logger.info("First 5 values: %s", vectors[0][:5])

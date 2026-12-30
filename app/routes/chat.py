@@ -1,8 +1,12 @@
+import logging
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.services.rag import retrieve_chunks, generate_answer
 from app.database.queries import add_chat
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -37,6 +41,7 @@ def ask_question(request: QuestionRequest):
         }
 
     except Exception:
+        logger.exception("Failed to answer question")
         raise HTTPException(
             status_code=500,
             detail="Unable to generate an answer."

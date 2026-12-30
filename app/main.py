@@ -1,5 +1,9 @@
 import streamlit as st
 import chromadb
+import logging
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 from app.database.queries import (
     create_tables,
@@ -597,6 +601,6 @@ if question:
                 "your answer. Please check your connection "
                 "and API settings."
             )
-            print("Error:", error)
+            logger.exception("Error while generating AI response")
 
 

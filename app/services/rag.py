@@ -5,7 +5,9 @@ import chromadb
 from dotenv import load_dotenv
 from openai import OpenAI
 from app.utils.embeddings import generate_embeddings
+import logging
 
+logger = logging.getLogger(__name__)
 # Connect to ChromaDB
 client = chromadb.PersistentClient(path="database")
 
@@ -93,14 +95,13 @@ if __name__ == "__main__":
 
     question = "Explain the difference between a stack and a queue."
 
-    print("Searching college documents...")
-
+    logger.info("Searching college documents...")
     chunks = retrieve_chunks(question)
 
-    print("Relevant information retrieved!")
+    logger.info("Relevant information retrieved!")
 
     answer = generate_answer(question, chunks)
 
-    print("\nQuestion:", question)
-    print("\nAI Answer:")
-    print(answer)
+    logger.info("Question: %s", question)
+    logger.info("AI Answer:")
+    logger.info("AI Answer: %s", answer)
