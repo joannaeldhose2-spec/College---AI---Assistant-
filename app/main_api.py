@@ -1,3 +1,7 @@
+import logging
+
+logging.basicConfig(level=logging.INFO)
+
 from app.routes.chat import router as chat_router
 from fastapi import FastAPI
 
