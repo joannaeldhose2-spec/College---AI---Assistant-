@@ -1,9 +1,13 @@
 
 import streamlit as st
 import chromadb
+from app.database.queries import add_chat, get_chat_history
+from app.services.rag import retrieve_chunks, generate_answer
+from scripts.ingest import add_pdf_to_database
+import logging
 
-from rag import retrieve_chunks, generate_answer
-from ingest import add_pdf_to_database
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 # PAGE CONFIGURATION
@@ -81,11 +85,24 @@ st.html("""
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
+    chat_history = get_chat_history()
+
+    for chat in reversed(chat_history):
+        st.session_state.messages.append({
+            "role": "user",
+            "content": chat["question"]
+        })
+
+        st.session_state.messages.append({
+            "role": "assistant",
+            "content": chat["answer"]
+        })
+
 if "pending_question" not in st.session_state:
     st.session_state.pending_question = None
 
 
-# DATABASE CONNECTION
+# CHROMADB CONNECTION
 database = chromadb.PersistentClient(path="database")
 
 collection = database.get_or_create_collection(
@@ -309,17 +326,19 @@ if not st.session_state.messages:
                 st.rerun()
 
 
-# DISPLAY CHAT HISTORY
+# DISPLAY CHAT MESSAGES
+
 for message in st.session_state.messages:
 
-    avatar = "🧑‍🎓" if message["role"] == "user" else "🎓"
+    if message["role"] == "user":
 
-    with st.chat_message(
-        message["role"],
-        avatar=avatar
-    ):
+        with st.chat_message("user", avatar="🧑‍🎓"):
+            st.markdown(message["content"])
 
-        st.markdown(message["content"])
+    elif message["role"] == "assistant":
+
+        with st.chat_message("assistant", avatar="🎓"):
+            st.markdown(message["content"])
 
 
 # CHAT INPUT
@@ -328,7 +347,7 @@ question = st.chat_input(
 )
 
 
-# Handle suggested questions
+# HANDLE SUGGESTED QUESTIONS
 if st.session_state.pending_question:
 
     question = st.session_state.pending_question
@@ -339,7 +358,7 @@ if st.session_state.pending_question:
 # PROCESS QUESTION
 if question:
 
-    # Save user message
+    # Save user message in session state
     st.session_state.messages.append({
         "role": "user",
         "content": question
@@ -348,7 +367,6 @@ if question:
     with st.chat_message("user", avatar="🧑‍🎓"):
 
         st.markdown(question)
-
 
     # Generate AI response
     with st.chat_message("assistant", avatar="🎓"):
@@ -377,6 +395,10 @@ if question:
 
             st.markdown(answer)
 
+            # Save question and answer in SQLite
+            add_chat(question, answer)
+
+            # Save assistant response in session state
             st.session_state.messages.append({
                 "role": "assistant",
                 "content": answer
@@ -390,4 +412,9 @@ if question:
                 "and API settings."
             )
 
-            print("Error:", error)
+            logger.exception("Error while generating AI response")
+
+
+
+
+

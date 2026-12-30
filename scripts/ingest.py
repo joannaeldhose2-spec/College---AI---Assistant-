@@ -1,11 +1,11 @@
 
+from app.database.queries import add_document
 from io import BytesIO
 import hashlib
 
 import chromadb
 from pypdf import PdfReader
-from embeddings import generate_embeddings
-
+from app.utils.embeddings import generate_embeddings
 
 # Connect to the existing database
 client = chromadb.PersistentClient(path="database")
@@ -85,11 +85,15 @@ def add_pdf_to_database(file_name, pdf_bytes):
         })
 
     # Store in ChromaDB
+        
     collection.upsert(
         ids=ids,
         documents=chunks,
         embeddings=embeddings,
         metadatas=metadatas
     )
+
+    # Store document details in SQLite
+    add_document(file_name, file_id)
 
     return len(chunks)
