@@ -1,5 +1,11 @@
+import logging
+
 from app.database.queries import create_tables
 
-create_tables()
+logger = logging.getLogger(__name__)
 
-print("Database and tables created successfully!")
+
+if __name__ == "__main__":
+    create_tables()
+    logger.info("Database and tables created successfully!")
+    

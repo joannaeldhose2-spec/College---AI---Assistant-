@@ -4,6 +4,10 @@ import chromadb
 from app.database.queries import add_chat, get_chat_history
 from app.services.rag import retrieve_chunks, generate_answer
 from scripts.ingest import add_pdf_to_database
+import logging
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 # PAGE CONFIGURATION
@@ -408,4 +412,9 @@ if question:
                 "and API settings."
             )
 
-            print("Error:", error)
+            logger.exception("Error while generating AI response")
+
+
+
+
+
