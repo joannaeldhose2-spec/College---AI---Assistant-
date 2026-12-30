@@ -58,9 +58,13 @@ College-AI-Assistant/
 
    GROQ_MODEL=openai/gpt-oss-20b
 
-6. Run the application:
+6. Initialize the database:
 
-   streamlit run app.py
+   python init_db.py
+
+7. Run the application:
+
+   python -m streamlit run app/main.py
 
 ## Security
 
